@@ -51,8 +51,10 @@ class PermissionsApp:
         self.allow_vars: dict[str, tk.BooleanVar] = {}
         self.block_vars: dict[str, tk.BooleanVar] = {}
 
-        # Refs kept so we can destroy / rebuild views
-        self._view_frame: tk.Frame | None = None
+        # Track active tab
+        self.active_tab = "permissions"
+        self._content_area: tk.Frame | None = None
+        self._tab_buttons: dict[str, tk.Button] = {}
 
         if self.minimal_mode:
             self._build_minimal_ui()
@@ -193,7 +195,7 @@ class PermissionsApp:
         self._update_minimal_display()
 
     # ════════════════════════════════════════════════════════════════════
-    #  FULL UI
+    #  FULL UI  (tab bar + switchable content area)
     # ════════════════════════════════════════════════════════════════════
 
     def _build_full_ui(self):
@@ -205,41 +207,9 @@ class PermissionsApp:
         position_window(root, 340, 660)
         apply_dark_title_bar(root)
 
-        # scrollable area
-        outer = tk.Frame(root, bg=COLORS["bg"])
-        outer.pack(fill="both", expand=True)
-
-        canvas = tk.Canvas(outer, bg=COLORS["bg"], highlightthickness=0)
-        scrollbar = ttk.Scrollbar(
-            outer, orient="vertical", command=canvas.yview, style="Dark.Vertical.TScrollbar"
-        )
-        self._scroll_frame = tk.Frame(canvas, bg=COLORS["bg"])
-        self._scroll_frame.bind(
-            "<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
-        )
-        canvas.create_window((0, 0), window=self._scroll_frame, anchor="nw")
-        canvas.configure(yscrollcommand=scrollbar.set)
-        canvas.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
-
-        # mouse-wheel scrolling (cross-platform)
-        def _on_mousewheel(event):
-            if event.num == 4:
-                canvas.yview_scroll(-1, "units")
-            elif event.num == 5:
-                canvas.yview_scroll(1, "units")
-            else:
-                canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
-
-        canvas.bind_all("<MouseWheel>", _on_mousewheel)
-        canvas.bind_all("<Button-4>", _on_mousewheel)
-        canvas.bind_all("<Button-5>", _on_mousewheel)
-
-        frame = self._scroll_frame
-
-        # ── header row ──────────────────────────────────────────────────
-        hdr = tk.Frame(frame, bg=COLORS["bg"])
-        hdr.pack(fill="x", padx=12, pady=(12, 4))
+        # ── header row (title + minimize) ───────────────────────────────
+        hdr = tk.Frame(root, bg=COLORS["bg"])
+        hdr.pack(fill="x", padx=12, pady=(10, 0))
 
         tk.Label(
             hdr,
@@ -262,7 +232,91 @@ class PermissionsApp:
             command=self._minimize_ui,
         ).pack(side="right")
 
-        # status label
+        # ── tab bar ─────────────────────────────────────────────────────
+        tab_bar = tk.Frame(root, bg=COLORS["bg"])
+        tab_bar.pack(fill="x", padx=12, pady=(6, 0))
+
+        self._tab_buttons = {}
+        for label, tab_id in [("Permissions", "permissions"), ("Rules", "rules")]:
+            btn = tk.Button(
+                tab_bar,
+                text=label,
+                font=("Helvetica", 10, "bold"),
+                bd=0,
+                cursor="hand2",
+                padx=12,
+                pady=4,
+                command=lambda t=tab_id: self._switch_tab(t),
+            )
+            btn.pack(side="left", padx=(0, 2))
+            self._tab_buttons[tab_id] = btn
+
+        # tab underline
+        tk.Frame(root, bg=COLORS["border"], height=1).pack(fill="x", padx=12)
+
+        # ── content area (swapped by tab switch) ────────────────────────
+        self._content_area = tk.Frame(root, bg=COLORS["bg"])
+        self._content_area.pack(fill="both", expand=True)
+
+        self._switch_tab(self.active_tab)
+
+    # ── tab switching ───────────────────────────────────────────────────
+
+    def _switch_tab(self, tab_id: str):
+        self.active_tab = tab_id
+
+        # Highlight active tab
+        for tid, btn in self._tab_buttons.items():
+            if tid == tab_id:
+                btn.config(bg=COLORS["accent"], fg=COLORS["bg"])
+            else:
+                btn.config(bg=COLORS["button_bg"], fg=COLORS["fg"])
+
+        # Clear content area
+        for widget in self._content_area.winfo_children():
+            widget.destroy()
+        self.allow_vars.clear()
+        self.block_vars.clear()
+
+        if tab_id == "permissions":
+            self._build_permissions_content(self._content_area)
+        elif tab_id == "rules":
+            self._build_rules_content(self._content_area)
+
+    # ── permissions tab content ─────────────────────────────────────────
+
+    def _build_permissions_content(self, parent: tk.Frame):
+        # Scrollable area
+        canvas = tk.Canvas(parent, bg=COLORS["bg"], highlightthickness=0)
+        scrollbar = ttk.Scrollbar(
+            parent, orient="vertical", command=canvas.yview,
+            style="Dark.Vertical.TScrollbar",
+        )
+        scroll_frame = tk.Frame(canvas, bg=COLORS["bg"])
+        scroll_frame.bind(
+            "<Configure>",
+            lambda e: canvas.configure(scrollregion=canvas.bbox("all")),
+        )
+        canvas.create_window((0, 0), window=scroll_frame, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        def _on_mousewheel(event):
+            if event.num == 4:
+                canvas.yview_scroll(-1, "units")
+            elif event.num == 5:
+                canvas.yview_scroll(1, "units")
+            else:
+                canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+        canvas.bind_all("<MouseWheel>", _on_mousewheel)
+        canvas.bind_all("<Button-4>", _on_mousewheel)
+        canvas.bind_all("<Button-5>", _on_mousewheel)
+
+        frame = scroll_frame
+
+        # Status label
         self._status_label = tk.Label(
             frame,
             text="",
@@ -271,9 +325,9 @@ class PermissionsApp:
             bg=COLORS["bg"],
             anchor="w",
         )
-        self._status_label.pack(fill="x", padx=14, pady=(0, 6))
+        self._status_label.pack(fill="x", padx=14, pady=(8, 6))
 
-        # ── template buttons ────────────────────────────────────────────
+        # Template buttons
         btn_row = tk.Frame(frame, bg=COLORS["bg"])
         btn_row.pack(fill="x", padx=12, pady=(0, 2))
 
@@ -325,7 +379,7 @@ class PermissionsApp:
         )
         self._save_btn.pack(side="right", padx=4)
 
-        # legend
+        # Legend
         tk.Label(
             frame,
             text="ALL* = everything allowed, destructive patterns blocked",
@@ -334,9 +388,10 @@ class PermissionsApp:
             bg=COLORS["bg"],
         ).pack(padx=14, anchor="w")
 
-        # ── sections ────────────────────────────────────────────────────
-        self._build_section(frame, "Allow Categories", ALLOW_CATEGORIES, self.allow_vars, "allow")
-
+        # Sections
+        self._build_section(
+            frame, "Allow Categories", ALLOW_CATEGORIES, self.allow_vars, "allow",
+        )
         self._build_section(
             frame,
             "Block Patterns (deny even when allowed above)",
@@ -346,7 +401,7 @@ class PermissionsApp:
             small=True,
         )
 
-        # ── footer info ────────────────────────────────────────────────
+        # Footer info
         self._info_label = tk.Label(
             frame,
             text="",
@@ -359,6 +414,13 @@ class PermissionsApp:
         self._info_label.pack(fill="x", padx=14, pady=(4, 12))
 
         self._update_display()
+
+    # ── rules tab content ───────────────────────────────────────────────
+
+    def _build_rules_content(self, parent: tk.Frame):
+        from .rules_view import RulesView
+
+        RulesView(parent, self)
 
     # ── section builder ─────────────────────────────────────────────────
 
@@ -374,7 +436,10 @@ class PermissionsApp:
             anchor="w",
         ).pack(fill="x", padx=14, pady=(10, 4))
 
-        card = tk.Frame(parent, bg=COLORS["bg_card"], highlightbackground=COLORS["border"], highlightthickness=1)
+        card = tk.Frame(
+            parent, bg=COLORS["bg_card"],
+            highlightbackground=COLORS["border"], highlightthickness=1,
+        )
         card.pack(fill="x", padx=12, pady=(0, 4))
 
         for key, label in items.items():
@@ -444,7 +509,10 @@ class PermissionsApp:
                 fg=COLORS["green"],
             )
         else:
-            self._info_label.config(text="No destructive patterns blocked", fg=COLORS["yellow"])
+            self._info_label.config(
+                text="No destructive patterns blocked",
+                fg=COLORS["yellow"],
+            )
 
     # ════════════════════════════════════════════════════════════════════
     #  MINIMAL UI
@@ -489,7 +557,9 @@ class PermissionsApp:
         self._we_btn.pack(side="left", padx=(0, 4))
 
         # separator
-        tk.Frame(bar, bg=COLORS["border"], width=2).pack(side="left", fill="y", padx=4, pady=4)
+        tk.Frame(bar, bg=COLORS["border"], width=2).pack(
+            side="left", fill="y", padx=4, pady=4,
+        )
 
         # power / mode button
         self._power_btn = tk.Button(
@@ -510,7 +580,9 @@ class PermissionsApp:
 
         if self.is_on:
             tpl = self.current_template
-            label = {"all_safe": "ALL*", "all": "ALL", "custom": "CUSTOM"}.get(tpl, tpl.upper())
+            label = {"all_safe": "ALL*", "all": "ALL", "custom": "CUSTOM"}.get(
+                tpl, tpl.upper(),
+            )
             self._power_btn.config(
                 text=label,
                 fg=COLORS["bg"],
@@ -559,7 +631,6 @@ class PermissionsApp:
             self.last_active_template = self.current_template
             self.config["last_active_template"] = self.current_template
 
-        # Sync write_edit from current config
         self.write_edit_on = (
             self.config["allow"].get("write", False)
             and self.config["allow"].get("edit", False)
@@ -571,6 +642,7 @@ class PermissionsApp:
             widget.destroy()
         self.allow_vars.clear()
         self.block_vars.clear()
+        self._tab_buttons.clear()
         self._build_minimal_ui()
 
     def _expand_ui(self):
