@@ -13,7 +13,7 @@ from ..rules.engine import (
     read_claude_md,
     parse_managed_sections,
 )
-from .theme import COLORS
+from .theme import COLORS, make_button
 
 
 class RulesView:
@@ -39,19 +39,16 @@ class RulesView:
             scope_row,
             text="Scope:",
             font=("Helvetica", 10),
-            fg=COLORS["fg_dim"],
+            fg=COLORS["fg"],
             bg=COLORS["bg"],
         ).pack(side="left", padx=(0, 6))
 
         self._scope_buttons = {}
         for label, scope in [("Global", "global"), ("Project", "project")]:
-            btn = tk.Button(
-                scope_row,
-                text=label,
+            btn = make_button(
+                scope_row, label,
                 font=("Helvetica", 10, "bold"),
                 width=8,
-                bd=0,
-                cursor="hand2",
                 command=lambda s=scope: self._switch_scope(s),
             )
             btn.pack(side="left", padx=2)
@@ -61,7 +58,7 @@ class RulesView:
         self._path_label = tk.Label(
             frame,
             text="",
-            font=("Helvetica", 8),
+            font=("Helvetica", 9),
             fg=COLORS["fg_dim"],
             bg=COLORS["bg"],
             anchor="w",
@@ -111,9 +108,11 @@ class RulesView:
         # Update scope button highlights
         for s, btn in self._scope_buttons.items():
             if s == self.scope:
-                btn.config(bg=COLORS["accent"], fg=COLORS["bg"])
+                btn.config(bg=COLORS["accent"], fg=COLORS["bg"],
+                           highlightbackground=COLORS["accent"])
             else:
-                btn.config(bg=COLORS["button_bg"], fg=COLORS["fg"])
+                btn.config(bg=COLORS["button_bg"], fg=COLORS["fg"],
+                           highlightbackground=COLORS["button_border"])
 
         md_path = get_claude_md_path(self.scope)
         self._path_label.config(text=md_path)
@@ -192,17 +191,13 @@ class RulesView:
         cb.pack(side="left", fill="x", expand=True)
 
         # preview button
-        tk.Button(
-            row,
-            text="?",
+        make_button(
+            row, "?",
+            fg=COLORS["fg_dim"], bg=COLORS["bg_card"],
             font=("Helvetica", 9, "bold"),
-            fg=COLORS["fg_dim"],
-            bg=COLORS["bg_card"],
-            bd=0,
-            activebackground=COLORS["bg_hover"],
-            activeforeground=COLORS["accent"],
-            cursor="hand2",
             command=lambda r=rule: self._preview_rule(r),
+            highlightthickness=0,
+            padx=4, pady=1,
         ).pack(side="right", padx=(0, 4))
 
         # description
@@ -288,27 +283,18 @@ class RulesView:
             save_btn.config(text="Saved!", fg=COLORS["green"])
             popup.after(1500, lambda: save_btn.config(text="Save edits", fg=COLORS["fg"]))
 
-        save_btn = tk.Button(
-            btn_row,
-            text="Save edits",
+        save_btn = make_button(
+            btn_row, "Save edits",
+            fg=COLORS["bg"], bg=COLORS["accent"],
             font=("Helvetica", 10, "bold"),
-            fg=COLORS["fg"],
-            bg=COLORS["accent"],
-            bd=0,
-            cursor="hand2",
-            activebackground=COLORS["accent_hover"],
             command=_save_edits,
+            activebackground=COLORS["accent_hover"],
         )
         save_btn.pack(side="right", padx=4)
 
-        tk.Button(
-            btn_row,
-            text="Close",
-            font=("Helvetica", 10),
+        make_button(
+            btn_row, "Close",
             fg=COLORS["fg_dim"],
-            bg=COLORS["button_bg"],
-            bd=0,
-            cursor="hand2",
-            activebackground=COLORS["button_active"],
+            font=("Helvetica", 10),
             command=popup.destroy,
         ).pack(side="right", padx=4)

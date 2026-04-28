@@ -41,8 +41,11 @@ def check_permission(tool_name, tool_input, config):
     if not cmd:
         return None
 
+    custom_blocks = config.get("custom_block_patterns", [])
+    custom_safe = config.get("custom_safe_prefixes", [])
+
     # Layer 1 – block patterns always win
-    blocked = check_blocks(cmd, block)
+    blocked = check_blocks(cmd, block, custom_blocks)
     if blocked:
         return ("block", blocked)
 
@@ -51,7 +54,7 @@ def check_permission(tool_name, tool_input, config):
         return "allow" if allow.get("git", False) else None
 
     # Layer 3 – safe bash commands
-    if is_safe_bash(cmd):
+    if is_safe_bash(cmd, custom_safe):
         if allow.get("bash_safe", False):
             return "allow"
         # safe commands *can* fall through to bash_all

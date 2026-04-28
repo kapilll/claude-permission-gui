@@ -125,3 +125,23 @@ class TestBashAll:
     def test_off_asks(self):
         cfg = _make_config()
         assert check_permission("Bash", {"command": "some-tool --flag"}, cfg) is None
+
+
+class TestCustomPatterns:
+    def test_custom_block_pattern_denies(self):
+        cfg = _make_config(allow_overrides={"bash_all": True})
+        cfg["custom_block_patterns"] = [{"label": "drop-db", "regex": r"DROP\s+TABLE"}]
+        result = check_permission("Bash", {"command": "DROP TABLE users"}, cfg)
+        assert isinstance(result, tuple)
+        assert result[0] == "block"
+        assert result[1] == "custom:drop-db"
+
+    def test_custom_safe_prefix_allows(self):
+        cfg = _make_config(allow_overrides={"bash_safe": True})
+        cfg["custom_safe_prefixes"] = ["mytool"]
+        assert check_permission("Bash", {"command": "mytool run"}, cfg) == "allow"
+
+    def test_custom_safe_prefix_without_bash_safe_asks(self):
+        cfg = _make_config()
+        cfg["custom_safe_prefixes"] = ["mytool"]
+        assert check_permission("Bash", {"command": "mytool run"}, cfg) is None

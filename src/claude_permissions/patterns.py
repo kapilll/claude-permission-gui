@@ -171,8 +171,13 @@ def split_command(cmd):
     return re.split(r"\s*(?:&&|\|\||[;|])\s*", cmd)
 
 
-def is_safe_bash(cmd):
+def is_safe_bash(cmd, extra_prefixes=None):
     """Return True only if *every* part of the command is safe."""
+    all_prefixes = SAFE_PREFIXES
+    if extra_prefixes:
+        all_prefixes = list(SAFE_PREFIXES) + [
+            p if p.endswith(" ") else p + " " for p in extra_prefixes
+        ]
     parts = split_command(cmd)
     for part in parts:
         stripped = part.strip()
@@ -180,7 +185,7 @@ def is_safe_bash(cmd):
             continue
         if not any(
             stripped.startswith(p) or stripped == p.strip()
-            for p in SAFE_PREFIXES
+            for p in all_prefixes
         ):
             return False
     return True
@@ -213,9 +218,17 @@ def is_delete_command(cmd):
     return False
 
 
-def check_blocks(cmd, block_config):
+def check_blocks(cmd, block_config, custom_patterns=None):
     """Return the first matching block-pattern id, or None."""
     for pattern_id, detector in BLOCK_PATTERNS.items():
         if block_config.get(pattern_id, True) and detector(cmd):
             return pattern_id
+    # Check user-defined custom block patterns
+    if custom_patterns:
+        for entry in custom_patterns:
+            try:
+                if re.search(entry["regex"], cmd):
+                    return f"custom:{entry['label']}"
+            except re.error:
+                continue
     return None

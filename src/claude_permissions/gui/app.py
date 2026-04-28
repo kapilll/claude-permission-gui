@@ -6,7 +6,7 @@ from tkinter import ttk
 from ..config import load_config, save_config, clear_active_config
 from ..installer import register_hook, unregister_hook, is_hook_registered
 from ..patterns import ALLOW_CATEGORIES, BLOCK_PATTERN_LABELS
-from .theme import COLORS, apply_dark_title_bar, configure_styles, position_window
+from .theme import COLORS, apply_dark_title_bar, configure_styles, position_window, make_button
 
 # ── Template presets ────────────────────────────────────────────────────
 
@@ -204,55 +204,51 @@ class PermissionsApp:
         root.configure(bg=COLORS["bg"])
         root.resizable(False, False)
         root.attributes("-topmost", True)
-        position_window(root, 340, 660)
+        position_window(root, 380, 700)
         apply_dark_title_bar(root)
 
         # ── header row (title + minimize) ───────────────────────────────
         hdr = tk.Frame(root, bg=COLORS["bg"])
-        hdr.pack(fill="x", padx=12, pady=(10, 0))
+        hdr.pack(fill="x", padx=14, pady=(12, 0))
 
         tk.Label(
             hdr,
             text="Claude Permissions",
-            font=("Helvetica", 14, "bold"),
+            font=("Helvetica", 15, "bold"),
             fg=COLORS["fg_bright"],
             bg=COLORS["bg"],
         ).pack(side="left")
 
-        tk.Button(
-            hdr,
-            text="_",
+        make_button(
+            hdr, "_",
+            fg=COLORS["fg_dim"], bg=COLORS["bg"],
             font=("Helvetica", 11),
-            fg=COLORS["fg_dim"],
-            bg=COLORS["bg"],
-            bd=0,
-            activebackground=COLORS["bg"],
-            activeforeground=COLORS["accent"],
-            cursor="hand2",
             command=self._minimize_ui,
+            highlightthickness=0,
+            padx=4, pady=2,
         ).pack(side="right")
 
         # ── tab bar ─────────────────────────────────────────────────────
         tab_bar = tk.Frame(root, bg=COLORS["bg"])
-        tab_bar.pack(fill="x", padx=12, pady=(6, 0))
+        tab_bar.pack(fill="x", padx=14, pady=(8, 0))
 
         self._tab_buttons = {}
-        for label, tab_id in [("Permissions", "permissions"), ("Rules", "rules")]:
-            btn = tk.Button(
-                tab_bar,
-                text=label,
+        for label, tab_id in [
+            ("Permissions", "permissions"),
+            ("Custom Cmds", "custom_cmds"),
+            ("Rules", "rules"),
+        ]:
+            btn = make_button(
+                tab_bar, label,
                 font=("Helvetica", 10, "bold"),
-                bd=0,
-                cursor="hand2",
-                padx=12,
-                pady=4,
                 command=lambda t=tab_id: self._switch_tab(t),
+                padx=10, pady=4,
             )
-            btn.pack(side="left", padx=(0, 2))
+            btn.pack(side="left", padx=(0, 3))
             self._tab_buttons[tab_id] = btn
 
         # tab underline
-        tk.Frame(root, bg=COLORS["border"], height=1).pack(fill="x", padx=12)
+        tk.Frame(root, bg=COLORS["border"], height=2).pack(fill="x", padx=14, pady=(4, 0))
 
         # ── content area (swapped by tab switch) ────────────────────────
         self._content_area = tk.Frame(root, bg=COLORS["bg"])
@@ -268,9 +264,11 @@ class PermissionsApp:
         # Highlight active tab
         for tid, btn in self._tab_buttons.items():
             if tid == tab_id:
-                btn.config(bg=COLORS["accent"], fg=COLORS["bg"])
+                btn.config(bg=COLORS["accent"], fg=COLORS["bg"],
+                           highlightbackground=COLORS["accent"])
             else:
-                btn.config(bg=COLORS["button_bg"], fg=COLORS["fg"])
+                btn.config(bg=COLORS["button_bg"], fg=COLORS["fg"],
+                           highlightbackground=COLORS["button_border"])
 
         # Clear content area
         for widget in self._content_area.winfo_children():
@@ -280,6 +278,8 @@ class PermissionsApp:
 
         if tab_id == "permissions":
             self._build_permissions_content(self._content_area)
+        elif tab_id == "custom_cmds":
+            self._build_custom_cmds_content(self._content_area)
         elif tab_id == "rules":
             self._build_rules_content(self._content_area)
 
@@ -320,62 +320,44 @@ class PermissionsApp:
         self._status_label = tk.Label(
             frame,
             text="",
-            font=("Helvetica", 10),
-            fg=COLORS["fg_dim"],
+            font=("Helvetica", 11),
+            fg=COLORS["fg"],
             bg=COLORS["bg"],
             anchor="w",
         )
-        self._status_label.pack(fill="x", padx=14, pady=(8, 6))
+        self._status_label.pack(fill="x", padx=14, pady=(10, 6))
 
         # Template buttons
         btn_row = tk.Frame(frame, bg=COLORS["bg"])
-        btn_row.pack(fill="x", padx=12, pady=(0, 2))
+        btn_row.pack(fill="x", padx=12, pady=(0, 4))
 
         self._tpl_buttons = {}
         for label, tpl in [("OFF", "off"), ("ALL*", "all_safe"), ("ALL", "all")]:
-            b = tk.Button(
-                btn_row,
-                text=label,
+            b = make_button(
+                btn_row, label,
                 font=("Helvetica", 10, "bold"),
                 width=5,
-                fg=COLORS["fg"],
-                bg=COLORS["button_bg"],
-                activebackground=COLORS["button_active"],
-                activeforeground=COLORS["fg_bright"],
-                bd=0,
-                cursor="hand2",
                 command=lambda t=tpl: self._apply_template(t),
             )
             b.pack(side="left", padx=2)
             self._tpl_buttons[tpl] = b
 
-        custom_btn = tk.Button(
-            btn_row,
-            text="CUSTOM",
+        custom_btn = make_button(
+            btn_row, "CUSTOM",
             font=("Helvetica", 10, "bold"),
             width=7,
-            fg=COLORS["fg"],
-            bg=COLORS["button_bg"],
-            activebackground=COLORS["button_active"],
-            activeforeground=COLORS["fg_bright"],
-            bd=0,
-            cursor="hand2",
             command=self._load_custom,
         )
         custom_btn.pack(side="left", padx=2)
         self._tpl_buttons["custom"] = custom_btn
 
-        self._save_btn = tk.Button(
-            btn_row,
-            text="Save",
+        self._save_btn = make_button(
+            btn_row, "Save",
+            fg=COLORS["fg_dim"], bg=COLORS["bg"],
             font=("Helvetica", 9),
-            fg=COLORS["fg_dim"],
-            bg=COLORS["bg"],
-            bd=0,
-            activebackground=COLORS["bg"],
-            activeforeground=COLORS["green"],
-            cursor="hand2",
             command=self._save_custom,
+            highlightthickness=0,
+            padx=4, pady=2,
         )
         self._save_btn.pack(side="right", padx=4)
 
@@ -383,7 +365,7 @@ class PermissionsApp:
         tk.Label(
             frame,
             text="ALL* = everything allowed, destructive patterns blocked",
-            font=("Helvetica", 8),
+            font=("Helvetica", 9),
             fg=COLORS["fg_dim"],
             bg=COLORS["bg"],
         ).pack(padx=14, anchor="w")
@@ -408,18 +390,23 @@ class PermissionsApp:
             font=("Helvetica", 9),
             fg=COLORS["fg_dim"],
             bg=COLORS["bg"],
-            wraplength=310,
+            wraplength=340,
             justify="left",
         )
         self._info_label.pack(fill="x", padx=14, pady=(4, 12))
 
         self._update_display()
 
+    # ── custom commands tab content ──────────────────────────────────────
+
+    def _build_custom_cmds_content(self, parent: tk.Frame):
+        from .custom_cmds_view import CustomCmdsView
+        CustomCmdsView(parent, self)
+
     # ── rules tab content ───────────────────────────────────────────────
 
     def _build_rules_content(self, parent: tk.Frame):
         from .rules_view import RulesView
-
         RulesView(parent, self)
 
     # ── section builder ─────────────────────────────────────────────────
@@ -434,7 +421,7 @@ class PermissionsApp:
             fg=COLORS["accent"],
             bg=COLORS["bg"],
             anchor="w",
-        ).pack(fill="x", padx=14, pady=(10, 4))
+        ).pack(fill="x", padx=14, pady=(12, 4))
 
         card = tk.Frame(
             parent, bg=COLORS["bg_card"],
@@ -461,7 +448,7 @@ class PermissionsApp:
                 anchor="w",
                 command=self._on_change,
             )
-            cb.pack(fill="x", padx=8, pady=1)
+            cb.pack(fill="x", padx=10, pady=2)
 
     # ── display update ──────────────────────────────────────────────────
 
@@ -472,9 +459,11 @@ class PermissionsApp:
         # Highlight active template button
         for name, btn in self._tpl_buttons.items():
             if name == self.current_template:
-                btn.config(bg=COLORS["accent"], fg=COLORS["bg"])
+                btn.config(bg=COLORS["accent"], fg=COLORS["bg"],
+                           highlightbackground=COLORS["accent"])
             else:
-                btn.config(bg=COLORS["button_bg"], fg=COLORS["fg"])
+                btn.config(bg=COLORS["button_bg"], fg=COLORS["fg"],
+                           highlightbackground=COLORS["button_border"])
 
         # Counts
         allowed = sum(1 for v in self.config["allow"].values() if v)
@@ -483,13 +472,13 @@ class PermissionsApp:
         # Status text
         tpl = self.current_template
         if tpl == "off":
-            status = "OFF - all tools require approval"
+            status = "OFF — all tools require approval"
         elif tpl == "all_safe":
-            status = f"ALL* - {blocked} destructive pattern{'s' if blocked != 1 else ''} blocked"
+            status = f"ALL* — {blocked} destructive pattern{'s' if blocked != 1 else ''} blocked"
         elif tpl == "all":
-            status = "ALL - everything auto-approved (no safety net!)"
+            status = "ALL — everything auto-approved (no safety net!)"
         elif tpl == "custom":
-            status = f"CUSTOM - {allowed} allowed, {blocked} blocked"
+            status = f"CUSTOM — {allowed} allowed, {blocked} blocked"
         else:
             status = ""
         self._status_label.config(text=status)
@@ -498,19 +487,30 @@ class PermissionsApp:
         self.root.title(f"Claude: {tpl.upper()}")
 
         # Info text
+        custom_safe_count = len(self.config.get("custom_safe_prefixes", []))
+        custom_block_count = len(self.config.get("custom_block_patterns", []))
+        custom_info = ""
+        if custom_safe_count or custom_block_count:
+            parts = []
+            if custom_safe_count:
+                parts.append(f"{custom_safe_count} custom safe cmd{'s' if custom_safe_count != 1 else ''}")
+            if custom_block_count:
+                parts.append(f"{custom_block_count} custom block pattern{'s' if custom_block_count != 1 else ''}")
+            custom_info = " + " + ", ".join(parts)
+
         if tpl == "all":
             self._info_label.config(
-                text="Warning: ALL destructive commands are allowed!",
+                text="Warning: ALL destructive commands are allowed!" + custom_info,
                 fg=COLORS["red"],
             )
         elif blocked > 0:
             self._info_label.config(
-                text=f"{blocked} destructive pattern{'s' if blocked != 1 else ''} will be auto-denied",
+                text=f"{blocked} destructive pattern{'s' if blocked != 1 else ''} will be auto-denied" + custom_info,
                 fg=COLORS["green"],
             )
         else:
             self._info_label.config(
-                text="No destructive patterns blocked",
+                text="No destructive patterns blocked" + custom_info,
                 fg=COLORS["yellow"],
             )
 
@@ -531,28 +531,22 @@ class PermissionsApp:
         bar.pack(fill="both", expand=True, padx=4, pady=4)
 
         # expand button
-        tk.Button(
-            bar,
-            text="...",
+        make_button(
+            bar, "...",
             font=("Helvetica", 10, "bold"),
             fg=COLORS["fg_dim"],
-            bg=COLORS["button_bg"],
-            bd=0,
             width=3,
-            activebackground=COLORS["button_active"],
-            cursor="hand2",
             command=self._expand_ui,
+            padx=4, pady=2,
         ).pack(side="left", padx=(0, 2))
 
         # write/edit toggle
-        self._we_btn = tk.Button(
-            bar,
-            text="W",
+        self._we_btn = make_button(
+            bar, "W",
             font=("Helvetica", 10, "bold"),
             width=3,
-            bd=0,
-            cursor="hand2",
             command=self._toggle_write_edit,
+            padx=4, pady=2,
         )
         self._we_btn.pack(side="left", padx=(0, 4))
 
@@ -562,13 +556,11 @@ class PermissionsApp:
         )
 
         # power / mode button
-        self._power_btn = tk.Button(
-            bar,
-            text="",
+        self._power_btn = make_button(
+            bar, "",
             font=("Helvetica", 11, "bold"),
-            bd=0,
-            cursor="hand2",
             command=self._toggle_power,
+            padx=6, pady=2,
         )
         self._power_btn.pack(side="left", fill="x", expand=True, padx=(4, 0))
 

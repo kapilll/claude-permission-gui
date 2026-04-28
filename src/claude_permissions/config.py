@@ -18,6 +18,8 @@ DEFAULT_CONFIG = {
     "allow": dict(DEFAULT_ALLOW),
     "block": dict(DEFAULT_BLOCK),
     "saved_custom": {},
+    "custom_safe_prefixes": [],
+    "custom_block_patterns": [],
 }
 
 

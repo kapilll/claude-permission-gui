@@ -4,26 +4,59 @@ import platform
 import tkinter as tk
 from tkinter import ttk
 
-# ── Catppuccin-inspired dark palette ────────────────────────────────────
+# ── Dark palette (high-contrast for macOS + Windows) ──────────────────────
 
 COLORS = {
-    "bg": "#1e1e2e",
-    "bg_secondary": "#252536",
-    "bg_card": "#2a2a3d",
-    "bg_hover": "#333348",
-    "fg": "#cdd6f4",
-    "fg_dim": "#6c7086",
+    "bg": "#1a1b26",
+    "bg_secondary": "#24283b",
+    "bg_card": "#292e42",
+    "bg_hover": "#3b4261",
+    "fg": "#c0caf5",
+    "fg_dim": "#9aa5ce",
     "fg_bright": "#ffffff",
-    "accent": "#89b4fa",
-    "accent_hover": "#74c7ec",
-    "green": "#a6e3a1",
-    "red": "#f38ba8",
-    "yellow": "#f9e2af",
-    "orange": "#fab387",
-    "border": "#45475a",
-    "button_bg": "#313244",
-    "button_active": "#45475a",
+    "accent": "#7aa2f7",
+    "accent_hover": "#89b4fa",
+    "green": "#9ece6a",
+    "red": "#f7768e",
+    "yellow": "#e0af68",
+    "orange": "#ff9e64",
+    "border": "#565f89",
+    "button_bg": "#3b4261",
+    "button_active": "#565f89",
+    "button_border": "#565f89",
 }
+
+# ── Button style kwargs ──────────────────────────────────────────────────
+
+BTN_STYLE = {
+    "relief": "flat",
+    "bd": 0,
+    "padx": 10,
+    "pady": 5,
+    "cursor": "hand2",
+    "highlightthickness": 1,
+}
+
+
+def make_button(parent, text, *, fg=None, bg=None, font=None,
+                command=None, width=None, **extra):
+    """Create a consistently styled button."""
+    kw = {
+        **BTN_STYLE,
+        "text": text,
+        "fg": fg or COLORS["fg"],
+        "bg": bg or COLORS["button_bg"],
+        "activebackground": extra.pop("activebackground", COLORS["button_active"]),
+        "activeforeground": extra.pop("activeforeground", COLORS["fg_bright"]),
+        "highlightbackground": COLORS["button_border"],
+        "font": font or ("Helvetica", 10, "bold"),
+    }
+    if command:
+        kw["command"] = command
+    if width is not None:
+        kw["width"] = width
+    kw.update(extra)
+    return tk.Button(parent, **kw)
 
 
 def apply_dark_title_bar(window):

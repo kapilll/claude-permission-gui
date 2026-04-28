@@ -95,6 +95,21 @@ class TestCheckBlocks:
         block_config = {"rm_rf": False}
         assert check_blocks("rm -rf ./build", block_config) is None
 
+    def test_custom_pattern_blocks(self):
+        block_config = {}
+        custom = [{"label": "drop-db", "regex": r"DROP\s+TABLE"}]
+        assert check_blocks("DROP TABLE users", block_config, custom) == "custom:drop-db"
+
+    def test_custom_pattern_no_match(self):
+        block_config = {}
+        custom = [{"label": "drop-db", "regex": r"DROP\s+TABLE"}]
+        assert check_blocks("SELECT * FROM users", block_config, custom) is None
+
+    def test_custom_pattern_invalid_regex_skipped(self):
+        block_config = {}
+        custom = [{"label": "bad", "regex": r"[invalid"}]
+        assert check_blocks("anything", block_config, custom) is None
+
 
 # ── Safe-bash tests ────────────────────────────────────────────────────
 
@@ -124,6 +139,14 @@ class TestIsSafeBash:
     @pytest.mark.parametrize("cmd", UNSAFE)
     def test_unsafe(self, cmd):
         assert is_safe_bash(cmd) is False
+
+    def test_custom_safe_prefix(self):
+        assert is_safe_bash("mytool --flag") is False
+        assert is_safe_bash("mytool --flag", extra_prefixes=["mytool"]) is True
+
+    def test_custom_safe_chained(self):
+        assert is_safe_bash("mytool run && npm test", extra_prefixes=["mytool"]) is True
+        assert is_safe_bash("mytool run && evil-cmd", extra_prefixes=["mytool"]) is False
 
 
 # ── Git-command tests ───────────────────────────────────────────────────
